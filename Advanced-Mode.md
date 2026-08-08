@@ -44,9 +44,24 @@ By default, a recording runs as one file for as long as the room stays live — 
 FILENAME_FORMAT = "{username}_{index:03d}"   # default naming, unchanged
 ```
 
-Change how recordings are named. Available placeholders: `{username}`, `{index}` (auto-incrementing segment number — `{index:03d}` zero-pads it to 3 digits, e.g. `007`), `{date}` (`YYYY-MM-DD`), and `{time}` (`HH-MM-SS`), all usable in any order. The only rule: `{index}` must always appear somewhere in the template, or every segment would render to the same filename and overwrite each other.
+Change how recordings are named. Available placeholders: `{username}`, `{index}` (auto-incrementing segment number — `{index:03d}` zero-pads it to 3 digits, e.g. `007`), `{date}` (`YYYY-MM-DD`), `{time}` (`HH-MM-SS`), `{yyyymmdd}` (same as `{date}` with no separators, e.g. `20260808`), and `{hhmmss}` (same as `{time}` with no separators, e.g. `160435`) — all usable in any order.
 
 Example: `FILENAME_FORMAT = "{username}_{date}_{index:03d}"` → `some_model_2026-08-06_001.mkv`, numbering restarting fresh each new date automatically.
+
+**`{index}` is optional.** If it's present, Chaturdown finds the next free number for a user by matching the template against existing filenames — so `{date}`/`{time}`/`{index}` can appear in any order without confusing the count. If you leave `{index}` out entirely — e.g. `FILENAME_FORMAT = "{username}-{yyyymmdd}-{hhmmss}"` — the filename is built straight from the segment's start date/time instead, no scanning needed. The only edge case: if two segments would ever render to the exact same name (a duration/size-limit rotation landing in the same second as the file it's replacing), Chaturdown appends `_02`, `_03`, etc. rather than overwriting.
+
+Changing `FILENAME_FORMAT` mid-run or between runs is always safe — files left over from a previous, differently-shaped template are simply ignored by the scan rather than affecting the new numbering.
+
+## Moving finished recordings out of the way
+
+```python
+MOVED_DIR_STR      = ""     # e.g. "./Complete" or a path on another drive
+MOVED_DIR_PER_USER = True
+```
+
+By default, every recording just stays in `Videos/` forever, active or finished, with no way to tell them apart except checking whether yt-dlp still has the file open. Setting `MOVED_DIR_STR` moves each segment out of `Videos/` and into this folder once it's actually done being written to — normal completion, a duration/size-limit rotation, or a stop/interruption all count, since the point is "not currently being recorded to," not "definitely a clean, complete file." Works across drives, so this can point somewhere else entirely — handy for keeping active recordings on fast storage and finished ones on a bigger, slower archive disk.
+
+`MOVED_DIR_PER_USER` mirrors `Videos/`'s per-username subfolder layout inside the move target (`MOVED_DIR/username/`) when `True`; set `False` to dump every moved file directly into `MOVED_DIR` with no subfolders.
 
 ## Stopping before you run out of disk space
 
