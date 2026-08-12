@@ -29,6 +29,8 @@ Practical guidance — pick one of these two setups, not something in between:
 
 Turning on `AUTO_WATCH_FOLLOWED_ONLINE` alone, without bulk-check, does nothing — there's no "who's followed" data to work from without it.
 
+For example if you follow 20+ models and don't want to add each one to the models.txt file, just enable BULK and AUTO and Chaturdown will find them using your provided cookie file and will auto download when they go live. By default it checks every 1-2 minutes (randomized). Changeable by opening the .py file in a text editor and changing `POLL_MIN = 60` and `POLL_MAX = 120` (in seconds), saving then restarting the script. Don't set these too low though — querying Chaturbate too often can flag your account as a bot, which expires your cookies and means grabbing new ones before you can restart, annoying for something meant to be set-and-forget.
+
 ## Splitting long recordings into multiple files
 
 ```python
