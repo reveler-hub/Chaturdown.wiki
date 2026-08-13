@@ -83,6 +83,20 @@ SPEED_SAMPLE_INTERVAL = 2       # how often (seconds) the speed estimate re-samp
 
 Two independent cosmetic toggles for the TUI, useful once `models.txt` (or your follow list, under auto-watch) gets long — hiding offline rows keeps the dashboard to just what's actually recording, and the speed estimate gives a rough sense of transfer rate. The speed number is *estimated* from how fast the file on disk is growing, sampled every `SPEED_SAMPLE_INTERVAL` seconds — yt-dlp doesn't report a real speed figure with the downloader Chaturdown uses, so treat it as a useful approximation, not an exact reading.
 
+## Fixing fragmented recordings on flaky connections
+
+```python
+USE_NATIVE_FETCHER = False   # requires native_fetch.py in the same folder as Chaturdown.py
+```
+
+By default, Chaturdown hands the whole download off to ffmpeg, including fetching the stream itself. On some setups — NAS boxes and other locked-down/resource-constrained environments have been the common thread so far — that produces choppy, fragmented recordings with dropped segments, and sometimes drifting or missing audio near the end of a file, even though the network connection itself is fine.
+
+Setting this to `True` swaps in `native_fetch.py`, a purpose-built fetcher that replaces only ffmpeg's *input* side — muxing and output are completely untouched, same locked, audio-drift-tuned flags either way. It uses the CDN's low-latency blocking-reload delivery instead of guessing a poll interval, verifies every segment against its expected size and retries on a mismatch, and automatically re-resolves the playlist URL if its signed token expires mid-recording — none of which ffmpeg's own HLS demuxer does. Real-world testing on a NAS that was consistently producing fragmented, low-bitrate-audio recordings under the default engine found this fixed it outright (see GitHub issue #3): audio bitrate went from ~18kbps to a healthy ~128kbps, matching a reference recorder, with no more fragmentation.
+
+**Requires `native_fetch.py`** downloaded and sitting in the same folder as `Chaturdown.py`. If it's missing, or this is turned on on Windows, Chaturdown refuses to start with a clear message instead of failing partway through a recording. **Not supported on Windows** — `native_fetch.py` relies on `os.mkfifo()`, which doesn't exist there.
+
+This is newer and less battle-tested than the default engine, which is why it defaults to off instead of replacing it outright. If you're not seeing fragmented or out-of-sync recordings today, there's no reason to turn this on.
+
 ---
 
 See also: [Proxy](Proxy) · [Troubleshooting](Troubleshooting) · [back to README](https://github.com/reveler-hub/Chaturdown#readme)
