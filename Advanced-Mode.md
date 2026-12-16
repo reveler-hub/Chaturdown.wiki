@@ -2,7 +2,7 @@
 
 **You almost certainly don't need this page.** Chaturdown works completely fine, indefinitely, without touching anything below — everyone starts on plain `models.txt` watching, and that's a perfectly good place to stay. This page exists for a handful of specific situations: you're watching a lot of rooms and hitting rate limits, you want long recordings automatically split into smaller files, you're tight on disk space, or you just want a more detailed dashboard. If none of that sounds like you, head back to [Usage](https://github.com/reveler-hub/Chaturdown#usage) in the main README.
 
-Every setting below lives in the same configuration block near the top of `Chaturdown.py`, further down from the basics covered in [Configure](https://github.com/reveler-hub/Chaturdown#configure). Every one of them defaults to being **off** — an unmodified `Chaturdown.py` behaves identically with or without this whole page existing.
+Every setting below lives in the same configuration block near the top of `Chaturdown.py`, further down from the basics covered in [Configure](https://github.com/reveler-hub/Chaturdown#configure). Every one of them defaults to being **off** — an unmodified `Chaturdown.py` behaves identically with or without this whole page existing. The one exception is the [native fetcher](#fixing-fragmented-recordings-on-flaky-connections), which has been on by default since V5.3 because recording doesn't work without it.
 
 ## Checking many rooms without hitting rate limits
 
@@ -61,7 +61,7 @@ MOVED_DIR_STR      = ""     # e.g. "./Complete" or a path on another drive
 MOVED_DIR_PER_USER = True
 ```
 
-By default, every recording just stays in `Videos/` forever, active or finished, with no way to tell them apart except checking whether yt-dlp still has the file open. Setting `MOVED_DIR_STR` moves each segment out of `Videos/` and into this folder once it's actually done being written to — normal completion, a duration/size-limit rotation, or a stop/interruption all count, since the point is "not currently being recorded to," not "definitely a clean, complete file." Works across drives, so this can point somewhere else entirely — handy for keeping active recordings on fast storage and finished ones on a bigger, slower archive disk.
+By default, every recording just stays in `Videos/` forever, active or finished, with no way to tell them apart except checking whether the recorder still has the file open. Setting `MOVED_DIR_STR` moves each segment out of `Videos/` and into this folder once it's actually done being written to — normal completion, a duration/size-limit rotation, or a stop/interruption all count, since the point is "not currently being recorded to," not "definitely a clean, complete file." Works across drives, so this can point somewhere else entirely — handy for keeping active recordings on fast storage and finished ones on a bigger, slower archive disk.
 
 `MOVED_DIR_PER_USER` mirrors `Videos/`'s per-username subfolder layout inside the move target (`MOVED_DIR/username/`) when `True`; set `False` to dump every moved file directly into `MOVED_DIR` with no subfolders.
 
@@ -86,16 +86,27 @@ Two independent cosmetic toggles for the TUI, useful once `models.txt` (or your 
 ## Fixing fragmented recordings on flaky connections
 
 ```python
-USE_NATIVE_FETCHER = False   # requires native_fetch.py in the same folder as Chaturdown.py
+USE_NATIVE_FETCHER = not sys.platform.startswith("win")   # on by default since V5.3
+IMPERSONATE = "firefox"
 ```
 
-By default, Chaturdown hands the whole download off to ffmpeg, including fetching the stream itself. On some setups — NAS boxes and other locked-down/resource-constrained environments have been the common thread so far — that produces choppy, fragmented recordings with dropped segments, and sometimes drifting or missing audio near the end of a file, even though the network connection itself is fine.
+`native_fetch.py` is Chaturdown's built-in stream downloader. It fetches the stream itself and hands the data to ffmpeg, which only writes the file, with the same locked, audio-drift-tuned output flags either way.
 
-Setting this to `True` swaps in `native_fetch.py`, a purpose-built fetcher that replaces only ffmpeg's *input* side — muxing and output are completely untouched, same locked, audio-drift-tuned flags either way. It uses the CDN's low-latency blocking-reload delivery instead of guessing a poll interval, verifies every segment against its expected size and retries on a mismatch, and automatically re-resolves the playlist URL if its signed token expires mid-recording — none of which ffmpeg's own HLS demuxer does. Real-world testing on a NAS that was consistently producing fragmented, low-bitrate-audio recordings under the default engine found this fixed it outright (see GitHub issue #3): audio bitrate went from ~18kbps to a healthy ~128kbps, matching a reference recorder, with no more fragmentation.
+**Why it's on by default since V5.3:** on December 11, 2026, Chaturbate's video servers started refusing (`403 Forbidden`) any connection that doesn't look like a real web browser. The old engine let ffmpeg (via yt-dlp) fetch the stream, and ffmpeg can't look like a browser, so every recording failed. The native fetcher gets past this by impersonating a browser through the `curl_cffi` library (installed by setup) and sending the `Origin`/`Referer` headers the servers require. The same break is tracked for yt-dlp in [yt-dlp#18231](https://github.com/yt-dlp/yt-dlp/issues/18231). Once that's fixed, you can switch back with `USE_NATIVE_FETCHER = False`.
 
-**Requires `native_fetch.py`** downloaded and sitting in the same folder as `Chaturdown.py`. If it's missing, or this is turned on on Windows, Chaturdown refuses to start with a clear message instead of failing partway through a recording. **Not supported on Windows** — `native_fetch.py` relies on `os.mkfifo()`, which doesn't exist there.
+**It also records more reliably than the old engine.** It uses the CDN's low-latency blocking-reload delivery instead of guessing a poll interval, verifies every segment against its expected size and retries on a mismatch, and automatically re-resolves the playlist URL if its signed token expires mid-recording — none of which ffmpeg's own HLS demuxer does. Real-world testing on a NAS that was consistently producing fragmented, low-bitrate-audio recordings under the old engine found this fixed it outright (see GitHub issue #3): audio bitrate went from ~18kbps to a healthy ~128kbps, matching a reference recorder, with no more fragmentation.
 
-This is newer and less battle-tested than the default engine, which is why it defaults to off instead of replacing it outright. If you're not seeing fragmented or out-of-sync recordings today, there's no reason to turn this on.
+### Choosing which browser to impersonate
+
+`IMPERSONATE` picks which browser the native fetcher's connections look like. The default, `firefox`, works for most people. It does **not** need to match the browser you exported your cookies from — the video servers never see your cookies, and your `USER_AGENT` is still used for everything that does. Change it only if recordings start failing with `403 Forbidden` again, since Chaturbate has been adjusting which connections it accepts. Choices include `firefox`, `chrome`, `safari` and `edge`.
+
+The easiest way to change it is a line in `Chaturdown_Settings.txt` (the same file setup saves your User-Agent in), which takes priority over the value in `Chaturdown.py`:
+
+```
+IMPERSONATE = chrome
+```
+
+**Requires `native_fetch.py`** sitting in the same folder as `Chaturdown.py`. If it's missing while the fetcher is on, Chaturdown refuses to start with a clear message instead of failing partway through a recording.
 
 ---
 

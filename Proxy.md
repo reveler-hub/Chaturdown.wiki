@@ -10,7 +10,7 @@ If you're running into this, open `Chaturdown.py` and fill in `PROXY` near the t
 PROXY = ""  # e.g. "http://127.0.0.1:8080" or "socks5://127.0.0.1:1080"
 ```
 
-This applies consistently to everything Chaturdown does — the live status checks and the actual yt-dlp download — so there's no risk of one working through the proxy while the other doesn't.
+This applies consistently to everything Chaturdown does — the live status checks and the actual download — so there's no risk of one working through the proxy while the other doesn't.
 
 ---
 

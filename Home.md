@@ -6,5 +6,5 @@ This wiki covers the optional, power-user parts of Chaturdown. Everything you ne
 
 - **[Advanced Mode](Advanced-Mode)** — bulk online-check, auto-watch, recording duration/size limits, custom filenames, low disk space protection, dashboard extras. Optional; off by default.
 - **[Proxy](Proxy)** — only needed if Cloudflare still blocks your connection with valid cookies and a matching User-Agent.
-- **[Running in the Background](Running-in-the-Background)** — tmux, screen, and the Windows equivalent, for always-on setups.
+- **[Running in the Background](Running-in-the-Background)** — tmux and screen, for always-on setups.
 - **[Troubleshooting](Troubleshooting)** — fixes for common errors and messages.
