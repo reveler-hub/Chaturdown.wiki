@@ -2,7 +2,7 @@
 
 **You almost certainly don't need this page.** Chaturdown works completely fine, indefinitely, without touching anything below — everyone starts on plain `models.txt` watching, and that's a perfectly good place to stay. This page exists for a handful of specific situations: you're watching a lot of rooms and hitting rate limits, you want long recordings automatically split into smaller files, you're tight on disk space, or you just want a more detailed dashboard. If none of that sounds like you, head back to [Usage](https://github.com/reveler-hub/Chaturdown#usage) in the main README.
 
-Every setting below lives in the same configuration block near the top of `Chaturdown.py`, further down from the basics covered in [Configure](https://github.com/reveler-hub/Chaturdown#configure). Every one of them defaults to being **off** — an unmodified `Chaturdown.py` behaves identically with or without this whole page existing. The one exception is the [native fetcher](#fixing-fragmented-recordings-on-flaky-connections), which has been on by default since V5.3 because recording doesn't work without it.
+Every setting below lives in the same configuration block near the top of `Chaturdown.py`, further down from the basics covered in [Configure](https://github.com/reveler-hub/Chaturdown#configure). Every one of them defaults to being **off** — an unmodified `Chaturdown.py` behaves identically with or without this whole page existing. The one exception is the [native fetcher](#fixing-fragmented-recordings-on-flaky-connections), which has been on by default on Linux/macOS since V5.3.
 
 ## Checking many rooms without hitting rate limits
 
@@ -92,7 +92,7 @@ IMPERSONATE = "firefox"
 
 `native_fetch.py` is Chaturdown's built-in stream downloader. It fetches the stream itself and hands the data to ffmpeg, which only writes the file, with the same locked, audio-drift-tuned output flags either way.
 
-**Why it's on by default since V5.3:** on December 11, 2026, Chaturbate's video servers started refusing (`403 Forbidden`) any connection that doesn't look like a real web browser. The old engine let ffmpeg (via yt-dlp) fetch the stream, and ffmpeg can't look like a browser, so every recording failed. The native fetcher gets past this by impersonating a browser through the `curl_cffi` library (installed by setup) and sending the `Origin`/`Referer` headers the servers require. The same break is tracked for yt-dlp in [yt-dlp#18231](https://github.com/yt-dlp/yt-dlp/issues/18231). Once that's fixed, you can switch back with `USE_NATIVE_FETCHER = False`.
+**Why it's on by default since V5.3:** from December 11 to 16, 2026, Chaturbate's video servers refused (`403 Forbidden`) any connection that didn't look like a real web browser. The old engine let ffmpeg (via yt-dlp) fetch the stream, and ffmpeg can't look like a browser, so every recording failed. The native fetcher gets past this by impersonating a browser through the `curl_cffi` library (installed by setup) and sending the `Origin`/`Referer` headers the servers asked for. Chaturbate has since reverted the block and yt-dlp records again ([yt-dlp#18231](https://github.com/yt-dlp/yt-dlp/issues/18231)), but the native fetcher stays the default in case it comes back. You can switch back with `USE_NATIVE_FETCHER = False`.
 
 **It also records more reliably than the old engine.** It uses the CDN's low-latency blocking-reload delivery instead of guessing a poll interval, verifies every segment against its expected size and retries on a mismatch, and automatically re-resolves the playlist URL if its signed token expires mid-recording — none of which ffmpeg's own HLS demuxer does. Real-world testing on a NAS that was consistently producing fragmented, low-bitrate-audio recordings under the old engine found this fixed it outright (see GitHub issue #3): audio bitrate went from ~18kbps to a healthy ~128kbps, matching a reference recorder, with no more fragmentation.
 
@@ -106,7 +106,7 @@ The easiest way to change it is a line in `Chaturdown_Settings.txt` (the same fi
 IMPERSONATE = chrome
 ```
 
-**Requires `native_fetch.py`** sitting in the same folder as `Chaturdown.py`. If it's missing while the fetcher is on, Chaturdown refuses to start with a clear message instead of failing partway through a recording.
+**Requires `native_fetch.py`** sitting in the same folder as `Chaturdown.py`. If it's missing while the fetcher is on, or it's turned on on Windows, Chaturdown refuses to start with a clear message instead of failing partway through a recording. **Not supported on Windows** — `native_fetch.py` relies on `os.mkfifo()`, which doesn't exist there, so Windows always records with yt-dlp.
 
 ---
 
